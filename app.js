@@ -1,6 +1,7 @@
 // Add Supabase Project URL and anon/public key from your own Supabase project.
 const SUPABASE_URL="https://cfjnnztpyomufcimpqyb.supabase.co", SUPABASE_ANON_KEY="sb_publishable_x-MyJT6tbCsjFdDeJWUZ9g_GAD0nBht";
 const $=id=>document.getElementById(id);let db=null,rows=[],running=false,startAt=0,elapsed=0,tick=null,period="daily",bar=null,pie=null;
+const $=id=>document.getElementById(id);let db=null,rows=[],running=false,startAt=0,elapsed=0,tick=null,period="daily",bar=null,pie=null;
 const configured=!SUPABASE_URL.includes("YOUR_")&&!SUPABASE_ANON_KEY.includes("YOUR_");
 const total=a=>a.reduce((n,x)=>n+(x.duration_seconds||0),0),today=()=>new Date().toLocaleDateString("en-CA");
 const fmt=s=>[Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(x=>String(x).padStart(2,"0")).join(":");
