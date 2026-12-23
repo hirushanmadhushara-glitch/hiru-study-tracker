@@ -1,4 +1,3 @@
-// Add Supabase Project URL and anon/public key from your own Supabase project.
 const SUPABASE_URL = "https://cfjnnztpyomufcimpqyb.supabase.co";
 const SUPABASE_ANON_KEY = "sb_publishable_x-MyJT6tbCsjFdDeJWUZ9g_GAD0nBht";
 
@@ -17,8 +16,10 @@ const mins = s => {
 };
 
 function message(id, t, err = false) {
-  $(id).textContent = t;
-  $(id).style.color = err ? "#ff9ca9" : "";
+  const el = $(id);
+  if (!el) return;
+  el.textContent = t;
+  el.style.color = err ? "#ff9ca9" : "";
 }
 
 function applyTheme(mode) {
@@ -32,7 +33,6 @@ function applyTheme(mode) {
 function initTheme() {
   const saved = localStorage.getItem(THEME_KEY) || "auto";
   applyTheme(saved);
-
   if ($("themeSelect")) {
     $("themeSelect").addEventListener("change", e => {
       const mode = e.target.value;
@@ -40,24 +40,16 @@ function initTheme() {
       applyTheme(mode);
     });
   }
-
-  if (window.matchMedia) {
-    window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
-      if ((localStorage.getItem(THEME_KEY) || "auto") === "auto") {
-        applyTheme("auto");
-      }
-    });
-  }
 }
 
-if (configured) {
+if (configured && window.supabase) {
   db = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 } else {
-  message("authmsg", "Setup අවශ්‍යයි: README_SI.txt කියවා Supabase keys app.js හි ඇතුළත් කරන්න.");
+  message("authmsg", "Supabase client load වුණේ නැහැ. Connection check කරන්න.", true);
 }
 
 async function init() {
-  if (!configured) return;
+  if (!db) return;
   const { data: { session } } = await db.auth.getSession();
   show(session?.user);
   db.auth.onAuthStateChange((_e, s) => show(s?.user));
@@ -74,22 +66,32 @@ function show(u) {
 }
 
 $("login").onclick = async () => {
-  if (!configured) return;
+  if (!db) return;
   const email = $("email").value.trim();
   const password = $("password").value;
+  if (!email || !password) {
+    message("authmsg", "Email සහ password දෙකම ඇතුළත් කරන්න.", true);
+    return;
+  }
+  message("authmsg", "Logging in...");
   const { error } = await db.auth.signInWithPassword({ email, password });
   message("authmsg", error?.message || "Login successful", !!error);
 };
 
 $("signup").onclick = async () => {
-  if (!configured) return;
+  if (!db) return;
   const email = $("email").value.trim();
   const password = $("password").value;
+  if (!email || password.length < 6) {
+    message("authmsg", "Email සහ අවම අක්ෂර 6ක password එකක් දෙන්න.", true);
+    return;
+  }
   const { data, error } = await db.auth.signUp({ email, password });
-  message("authmsg", error?.message || (data.session ? "Account created" : "Account created. Email confirmation may be required."), !!error);
+  message("authmsg", error?.message || (data.session ? "Account created" : "Account created. Email confirmation check කරන්න."), !!error);
 };
 
 $("logout").onclick = async () => {
+  if (!db) return;
   await db.auth.signOut();
   show(null);
 };
@@ -278,11 +280,7 @@ document.querySelectorAll("[data-period]").forEach(b => {
 
 function esc(s) {
   return String(s || "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
+    "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
   }[c]));
 }
 
@@ -304,6 +302,12 @@ function history() {
 
 $("filterBtn").onclick = history;
 $("refresh").onclick = load;
+
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
 
 initTheme();
 init();
