@@ -5,6 +5,11 @@ const $ = id => document.getElementById(id);
 const THEME_KEY = "hiru_theme_mode";
 
 let db = null, rows = [], running = false, startAt = 0, elapsed = 0, tick = null, period = "daily", bar = null, pie = null;
+let timerMode = "stopwatch";
+let targetSeconds = 25 * 60;
+let remainingSeconds = 25 * 60;
+let alarmMuted = false;
+let audioCtx = null;
 
 const configured = !SUPABASE_URL.includes("YOUR_") && !SUPABASE_ANON_KEY.includes("YOUR_");
 const total = a => a.reduce((n, x) => n + (x.duration_seconds || 0), 0);
@@ -39,6 +44,40 @@ function initTheme() {
       localStorage.setItem(THEME_KEY, mode);
       applyTheme(mode);
     });
+  }
+}
+
+function playAlarmSound() {
+  if (alarmMuted) return;
+  const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContextClass) return;
+
+  if (!audioCtx) audioCtx = new AudioContextClass();
+  if (audioCtx.state === "suspended") audioCtx.resume();
+
+  const beeps = [0, 0.35, 0.7];
+  beeps.forEach(offset => {
+    const osc = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(880, audioCtx.currentTime + offset);
+
+    gain.gain.setValueAtTime(0.001, audioCtx.currentTime + offset);
+    gain.gain.exponentialRampToValueAtTime(0.18, audioCtx.currentTime + offset + 0.03);
+    gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + offset + 0.25);
+
+    osc.connect(gain);
+    gain.connect(audioCtx.destination);
+    osc.start(audioCtx.currentTime + offset);
+    osc.stop(audioCtx.currentTime + offset + 0.26);
+  });
+}
+
+function syncTimerDisplay() {
+  if (timerMode === "countdown") {
+    $("timer").textContent = fmt(Math.max(0, remainingSeconds));
+  } else {
+    $("timer").textContent = fmt(elapsed);
   }
 }
 
@@ -133,6 +172,33 @@ function render() {
   $("weeklyProgress").textContent = `Weekly: ${Math.floor(v / 60)} / ${$("weeklyTarget").value} min`;
 }
 
+$("timerMode").onchange = () => {
+  if (running) return;
+  timerMode = $("timerMode").value;
+  $("countdownBox").classList.toggle("hidden", timerMode !== "countdown");
+  elapsed = 0;
+  targetSeconds = Math.max(1, +$("countdownMins").value || 25) * 60;
+  remainingSeconds = targetSeconds;
+  syncTimerDisplay();
+};
+
+$("countdownMins").onchange = () => {
+  if (running || timerMode !== "countdown") return;
+  targetSeconds = Math.max(1, +$("countdownMins").value || 25) * 60;
+  remainingSeconds = targetSeconds;
+  syncTimerDisplay();
+};
+
+$("testAlarm").onclick = () => {
+  playAlarmSound();
+  message("timerMsg", alarmMuted ? "Sound OFF කරලා තියෙන්නේ." : "Alarm sound test කළා 🔔");
+};
+
+$("muteAlarm").onclick = () => {
+  alarmMuted = !alarmMuted;
+  $("muteAlarm").textContent = alarmMuted ? "🔇 Sound: OFF" : "🔊 Sound: ON";
+};
+
 $("start").onclick = () => {
   if (running) return;
   running = true;
@@ -140,18 +206,45 @@ $("start").onclick = () => {
   $("start").disabled = true;
   $("pause").disabled = false;
   $("finish").disabled = false;
+
+  if (timerMode === "countdown" && remainingSeconds <= 0) {
+    targetSeconds = Math.max(1, +$("countdownMins").value || 25) * 60;
+    remainingSeconds = targetSeconds;
+  }
+
   tick = setInterval(() => {
-    $("timer").textContent = fmt(elapsed + Math.floor((Date.now() - startAt) / 1000));
+    const delta = Math.floor((Date.now() - startAt) / 1000);
+    if (timerMode === "countdown") {
+      const left = Math.max(0, remainingSeconds - delta);
+      $("timer").textContent = fmt(left);
+      if (left === 0) {
+        clearInterval(tick);
+        running = false;
+        elapsed += targetSeconds - remainingSeconds;
+        remainingSeconds = 0;
+        $("start").disabled = false;
+        $("pause").disabled = true;
+        playAlarmSound();
+        message("timerMsg", "⏰ Time up! 'Finish & Save' ඔබා session එක save කරන්න.");
+      }
+    } else {
+      $("timer").textContent = fmt(elapsed + delta);
+    }
   }, 500);
-  message("timerMsg", "Timer running…");
+
+  message("timerMsg", timerMode === "countdown" ? "Countdown running…" : "Timer running…");
 };
 
 $("pause").onclick = () => {
   if (!running) return;
-  elapsed += Math.floor((Date.now() - startAt) / 1000);
+  const delta = Math.floor((Date.now() - startAt) / 1000);
+  elapsed += delta;
+  if (timerMode === "countdown") {
+    remainingSeconds = Math.max(0, remainingSeconds - delta);
+  }
   running = false;
   clearInterval(tick);
-  $("timer").textContent = fmt(elapsed);
+  syncTimerDisplay();
   $("start").disabled = false;
   $("pause").disabled = true;
   message("timerMsg", "Paused. නැවත Start කරන්න.");
@@ -159,20 +252,24 @@ $("pause").onclick = () => {
 
 $("finish").onclick = async () => {
   if (running) {
-    elapsed += Math.floor((Date.now() - startAt) / 1000);
+    const delta = Math.floor((Date.now() - startAt) / 1000);
+    elapsed += delta;
     clearInterval(tick);
   }
   const dur = elapsed;
   running = false;
   elapsed = 0;
-  $("timer").textContent = "00:00:00";
+  remainingSeconds = Math.max(1, +$("countdownMins").value || 25) * 60;
+  syncTimerDisplay();
   $("start").disabled = false;
   $("pause").disabled = true;
   $("finish").disabled = true;
+
   if (dur < 10) {
     message("timerMsg", "තත්පර 10කට අඩු නිසා save කළේ නැහැ.");
     return;
   }
+
   const { data: { user } } = await db.auth.getUser();
   const { error } = await db.from("study_sessions").insert({
     user_id: user.id,
@@ -310,4 +407,5 @@ if ("serviceWorker" in navigator) {
 }
 
 initTheme();
+syncTimerDisplay();
 init();
