@@ -182,10 +182,27 @@
           <input id="topic" placeholder="උදා: Cell structure">
           <label for="notes">Notes</label>
           <textarea id="notes" rows="2"></textarea>
+
+          <div class="row" style="margin-top:10px">
+            <div>
+              <label for="timerMode">Mode</label>
+              <select id="timerMode">
+                <option value="stopwatch">Stopwatch (Count up)</option>
+                <option value="countdown">Countdown + Alarm</option>
+              </select>
+            </div>
+            <div id="countdownBox" class="hidden">
+              <label for="countdownMins">Minutes</label>
+              <input id="countdownMins" type="number" min="1" max="300" value="25">
+            </div>
+          </div>
+
           <div class="timer" id="timer">00:00:00</div>
           <button id="start">Start</button>
           <button id="pause" class="secondary" disabled>Pause</button>
           <button id="finish" class="secondary" disabled>Finish &amp; Save</button>
+          <button id="testAlarm" class="secondary" type="button">🔔 Test Alarm</button>
+          <button id="muteAlarm" class="secondary" type="button">🔊 Sound: ON</button>
           <p id="timerMsg" class="muted">Start ඔබා පාඩම් කිරීම අරඹන්න.</p>
         </section>
 
@@ -266,6 +283,6 @@
     <p id="globalmsg" class="muted"></p>
   </main>
 
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>
