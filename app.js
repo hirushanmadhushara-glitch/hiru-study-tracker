@@ -47,6 +47,12 @@ function initTheme() {
   }
 }
 
+function initManualDefaults() {
+  if ($("manualDate") && !$("manualDate").value) {
+    $("manualDate").value = today();
+  }
+}
+
 function playAlarmSound() {
   if (alarmMuted) return;
   const AudioContextClass = window.AudioContext || window.webkitAudioContext;
@@ -100,6 +106,7 @@ function show(u) {
   $("userbar").classList.toggle("hidden", !u);
   if (u) {
     $("useremail").textContent = u.email;
+    initManualDefaults();
     load();
   }
 }
@@ -287,6 +294,51 @@ $("finish").onclick = async () => {
   $("topic").value = "";
   $("notes").value = "";
   message("timerMsg", "Cloud එකට Save වුණා ✓");
+  load();
+};
+
+$("addManualBtn").onclick = async () => {
+  if (!db) return;
+  const h = Math.max(0, parseInt($("manualHours").value, 10) || 0);
+  const m = Math.max(0, Math.min(59, parseInt($("manualMins").value, 10) || 0));
+  const dur = (h * 3600) + (m * 60);
+  const topic = $("manualTopic").value.trim();
+  const notes = $("manualNotes").value.trim();
+  const dateStr = $("manualDate").value || today();
+
+  if (!topic) {
+    message("manualMsg", "කරුණාකර වැඩේ නම / Topic ඇතුළත් කරන්න.", true);
+    return;
+  }
+  if (dur <= 0) {
+    message("manualMsg", "පැය හෝ මිනිත්තු ගණන 0ට වඩා වැඩි විය යුතුයි.", true);
+    return;
+  }
+
+  const now = new Date();
+  const [y, mo, da] = dateStr.split("-").map(Number);
+  const endDt = new Date(y, (mo || 1) - 1, da || 1, now.getHours(), now.getMinutes(), now.getSeconds());
+  const startDt = new Date(endDt.getTime() - dur * 1000);
+
+  message("manualMsg", "Saving...");
+  const { data: { user } } = await db.auth.getUser();
+  const { error } = await db.from("study_sessions").insert({
+    user_id: user.id,
+    subject: $("manualSubject").value,
+    topic,
+    notes,
+    started_at: startDt.toISOString(),
+    ended_at: endDt.toISOString(),
+    duration_seconds: dur
+  });
+
+  if (error) {
+    message("manualMsg", error.message, true);
+    return;
+  }
+  $("manualTopic").value = "";
+  $("manualNotes").value = "";
+  message("manualMsg", "Manual session එක cloud එකට add වුණා ✓");
   load();
 };
 
