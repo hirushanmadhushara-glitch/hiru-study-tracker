@@ -1,4 +1,4 @@
-const CACHE_NAME = "hiru-study-tracker-v5";
+const CACHE_NAME = "hiru-study-tracker-v6";
 
 const FILES_TO_CACHE = [
   "./",
