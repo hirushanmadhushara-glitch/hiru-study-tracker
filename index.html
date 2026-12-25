@@ -220,6 +220,47 @@
       </div>
 
       <section class="card">
+        <h2>✍️ Manual Entry (කලින් කරපු වැඩ + පැය ගණන Add කරන්න)</h2>
+        <p class="muted">Timer නැතුව ඔබ කළ වැඩේ නම, පැය/මිනිත්තු ගණන සහ දිනය කෙලින්ම cloud එකට add කරන්න.</p>
+        <div class="grid">
+          <div>
+            <label for="manualSubject">Subject</label>
+            <select id="manualSubject">
+              <option>Biology</option>
+              <option>Chemistry</option>
+              <option>Physics</option>
+              <option>General English</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div>
+            <label for="manualTopic">වැඩේ නම / Topic</label>
+            <input id="manualTopic" placeholder="උදා: Genetics past papers">
+          </div>
+          <div>
+            <label for="manualDate">දිනය (Date)</label>
+            <input id="manualDate" type="date">
+          </div>
+        </div>
+        <div class="grid">
+          <div>
+            <label for="manualHours">පැය ගණන (Hours)</label>
+            <input id="manualHours" type="number" min="0" max="24" value="1">
+          </div>
+          <div>
+            <label for="manualMins">මිනිත්තු ගණන (Minutes)</label>
+            <input id="manualMins" type="number" min="0" max="59" value="30">
+          </div>
+          <div>
+            <label for="manualNotes">Notes (Optional)</label>
+            <input id="manualNotes" placeholder="උදා: MCQ 50ක් කළා">
+          </div>
+        </div>
+        <button id="addManualBtn" type="button">➕ Add Session</button>
+        <p id="manualMsg" class="muted"></p>
+      </section>
+
+      <section class="card">
         <h2>📊 Study Graphs</h2>
         <div class="tabs">
           <button data-period="daily" class="active">Daily · 7 days</button>
@@ -283,6 +324,6 @@
     <p id="globalmsg" class="muted"></p>
   </main>
 
-  <script src="app.js?v=5"></script>
+  <script src="app.js?v=6"></script>
 </body>
 </html>
